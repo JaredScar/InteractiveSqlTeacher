@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Querylab — Learn SQL, one friendly step at a time</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nunito@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nunito@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nunito@5/800.css">
+<!-- Real SQLite in the browser (WASM). Falls back to "practice mode" if it can't load. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+<style>
+  :root{
+    --bg:#fbf7f0; --card:#ffffff; --soft:#f6f1e8; --line:#ece4d6; --line-2:#e0d6c4;
+    --text:#2b2a33; --muted:#6f6b7a; --dim:#a29dab;
+    --primary:#6d5ce8; --primary-soft:#efecff; --primary-ink:#ffffff;
+    --mint:#22b07d; --mint-soft:#e3f7ee; --sun:#f5a524; --sun-soft:#fff3dc; --coral:#f0646a; --coral-soft:#ffecec; --sky:#0ea5e9;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: Nunito, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r:18px; --shadow:0 1px 2px rgba(60,40,10,.04), 0 6px 20px rgba(60,40,10,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  code,kbd{font-family:var(--mono)}
+  .app{display:grid;grid-template-rows:auto 1fr;height:100vh;min-height:660px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{display:flex;align-items:center;gap:16px;padding:14px 22px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+  .logo{width:36px;height:36px;border-radius:12px;background:var(--primary);display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 0 #5546c9}
+  .greet{color:var(--muted);font-size:14px}
+  .stats{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .chip{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;background:var(--card);box-shadow:var(--shadow);font-size:13.5px;font-weight:700}
+  .chip small{color:var(--muted);font-weight:600}
+  .engine{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .engine i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+
+  /* ---------- Layout ---------- */
+  .body{display:grid;grid-template-columns:260px minmax(330px,430px) 1fr;gap:16px;padding:0 22px 22px;min-height:0}
+  .card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);min-height:0}
+  .scroll{overflow:auto}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{padding:18px 14px}
+  .journey{padding:4px 6px 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .journey h4{margin:0 0 4px;font-size:15px}
+  .journey p{margin:0 0 10px;color:var(--muted);font-size:13px}
+  .progress{height:12px;background:var(--soft);border-radius:99px;overflow:hidden}
+  .progress > i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--mint),#5fd3a6);transition:width .6s cubic-bezier(.3,1.4,.5,1)}
+  .mod-title{font-size:12px;font-weight:800;color:var(--dim);padding:14px 8px 6px;text-transform:uppercase;letter-spacing:.8px}
+  .lesson-btn{width:100%;display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:12px;text-align:left;color:var(--muted);font-size:14px;font-weight:600;transition:background .15s}
+  .lesson-btn:hover{background:var(--soft);color:var(--text)}
+  .lesson-btn.active{background:var(--primary-soft);color:var(--primary)}
+  .status{width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:800;flex:none;color:var(--muted)}
+  .lesson-btn.active .status{background:var(--primary);color:#fff}
+  .lesson-btn.done .status{background:var(--mint);color:#fff}
+  .side-foot{margin:16px 4px 4px;padding:12px 14px;border-radius:14px;background:var(--sun-soft);color:#8a5a00;font-size:13px;line-height:1.5}
+
+  /* ---------- Lesson panel ---------- */
+  .lesson{display:flex;flex-direction:column}
+  .tabs{display:flex;gap:6px;padding:12px;position:sticky;top:0;background:var(--card);z-index:2;border-radius:var(--r) var(--r) 0 0}
+  .tab{padding:8px 14px;font-size:14px;font-weight:700;color:var(--muted);border-radius:99px}
+  .tab:hover{background:var(--soft)}
+  .tab.active{background:var(--text);color:#fff}
+  .pane{padding:8px 22px 26px;display:none}
+  .pane.active{display:block}
+  .eyebrow{display:inline-block;font-size:12.5px;font-weight:800;color:var(--primary);background:var(--primary-soft);padding:4px 10px;border-radius:99px}
+  h1{font-size:25px;margin:10px 0 12px;line-height:1.2;font-weight:800}
+  .concept p{color:#4a4856;line-height:1.7;margin:0 0 12px}
+  .concept code{background:var(--primary-soft);color:var(--primary);padding:2px 7px;border-radius:7px;font-size:13px;font-weight:600}
+  .example{background:var(--soft);border-radius:14px;margin:16px 0;overflow:hidden}
+  .example-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 0;font-size:13px;font-weight:800;color:var(--muted)}
+  .example pre{margin:0;padding:10px 14px 14px;font-family:var(--mono);font-size:13px;line-height:1.65;white-space:pre-wrap}
+  .mini-btn{font-size:12.5px;font-weight:800;padding:5px 11px;border-radius:99px;background:var(--card);color:var(--primary);box-shadow:var(--shadow)}
+  .mini-btn:hover{background:var(--primary);color:#fff}
+  .task{margin-top:18px;padding:16px 18px;border-radius:16px;background:var(--sun-soft);border:2px dashed #f7c871}
+  .task h3{margin:0 0 6px;font-size:15px;font-weight:800;color:#a06400}
+  .task p{margin:0;line-height:1.65}
+  .helpers{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .ghost{padding:8px 14px;border-radius:99px;background:var(--soft);font-size:13.5px;font-weight:700;color:var(--muted)}
+  .ghost:hover{background:var(--line);color:var(--text)}
+  .reveal{display:none;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--primary-soft);font-size:14px;line-height:1.6;color:#3f3880}
+  .reveal.show{display:block;animation:fade .25s}
+  .reveal pre{margin:0;font-family:var(--mono);font-size:13px;white-space:pre-wrap}
+  @keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  /* Schema browser */
+  .hint-line{color:var(--muted);font-size:13.5px;margin:4px 0 14px;line-height:1.5}
+  .table-card{border-radius:14px;margin-bottom:12px;overflow:hidden;background:var(--soft)}
+  .table-card header{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;font-weight:800;font-size:14.5px}
+  .table-card header span{color:var(--muted);font-weight:600;font-size:12px;background:var(--card);padding:2px 9px;border-radius:99px}
+  .col-row{display:flex;justify-content:space-between;align-items:center;padding:7px 14px;font-family:var(--mono);font-size:12.5px;background:var(--card);margin:0 6px 4px;border-radius:9px;cursor:pointer}
+  .col-row:last-child{margin-bottom:6px}
+  .col-row:hover{background:var(--primary-soft);color:var(--primary)}
+  .col-row .t{color:var(--dim);font-size:11.5px}
+  .tag{font-family:var(--sans);font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:6px}
+  .tag.pk{background:var(--sun-soft);color:#a06400}
+  .tag.fk{background:var(--primary-soft);color:var(--primary)}
+
+  /* ---------- Workspace ---------- */
+  .work{display:grid;grid-template-rows:minmax(190px,1fr) auto minmax(210px,1fr);gap:12px;min-height:0}
+  .editor-wrap{display:flex;flex-direction:column;overflow:hidden}
+  .editor-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+  .dots{display:flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--line-2)}
+  .dots i:nth-child(1){background:#ff8f8f}.dots i:nth-child(2){background:#ffd166}.dots i:nth-child(3){background:#7ee0b0}
+  .file{font-weight:800;color:var(--text)}
+  .spacer{flex:1}
+  .kbd kbd{background:var(--soft);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:11px;color:var(--text)}
+  .editor{position:relative;flex:1;min-height:0;display:flex}
+  .gutter{width:46px;padding:16px 10px 16px 0;text-align:right;color:var(--dim);font-family:var(--mono);font-size:14px;line-height:1.7;user-select:none;overflow:hidden;white-space:pre;background:#fdfbf7}
+  .code-area{position:relative;flex:1;min-width:0}
+  .code-area pre, .code-area textarea{
+    position:absolute;inset:0;margin:0;padding:16px 18px;border:0;
+    font-family:var(--mono);font-size:14px;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;overflow:auto;tab-size:2}
+  .code-area pre{pointer-events:none;color:var(--text)}
+  .code-area textarea{background:transparent;color:transparent;caret-color:var(--primary);resize:none;outline:none}
+  .code-area textarea::selection{background:rgba(109,92,232,.2);color:transparent}
+  .placeholder{position:absolute;left:18px;top:16px;color:var(--dim);font-family:var(--mono);font-size:14px;pointer-events:none;display:none}
+  .tok-kw{color:#7c3aed;font-weight:700}
+  .tok-fn{color:#0284c7;font-weight:600}
+  .tok-str{color:#15935f}
+  .tok-num{color:#d97706}
+  .tok-com{color:#a8a29e;font-style:italic}
+
+  /* Helper character + actions */
+  .actionbar{display:flex;align-items:center;gap:14px;padding:12px 14px}
+  .buddy{width:52px;height:52px;flex:none;transition:transform .3s}
+  .buddy.bounce{animation:bounce .6s}
+  .buddy.oops{animation:wobble .5s}
+  @keyframes bounce{0%,100%{transform:translateY(0)}30%{transform:translateY(-10px)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}}
+  @keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+  .bubble{flex:1;position:relative;background:var(--soft);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.5;min-height:44px;display:flex;align-items:center}
+  .bubble::before{content:"";position:absolute;left:-7px;top:50%;margin-top:-7px;border:7px solid transparent;border-left:0;border-right-color:var(--soft)}
+  .bubble.ok{background:var(--mint-soft);color:#11704f}.bubble.ok::before{border-right-color:var(--mint-soft)}
+  .bubble.bad{background:var(--coral-soft);color:#a3383d}.bubble.bad::before{border-right-color:var(--coral-soft)}
+  .bubble.hint{background:var(--sun-soft);color:#8a5a00}.bubble.hint::before{border-right-color:var(--sun-soft)}
+  .bubble code{font-size:12.5px;background:rgba(255,255,255,.7);padding:1px 6px;border-radius:6px}
+  .btns{display:flex;gap:8px;flex:none}
+  .run{display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:14px;background:var(--card);color:var(--primary);font-weight:800;border:2px solid var(--primary-soft);transition:transform .1s}
+  .run:hover{border-color:var(--primary)}
+  .submit{padding:11px 20px;border-radius:14px;background:var(--primary);color:#fff;font-weight:800;box-shadow:0 4px 0 #5546c9;transition:transform .1s, box-shadow .1s}
+  .submit:hover{filter:brightness(1.06)}
+  .submit:active,.run:active{transform:translateY(3px);box-shadow:0 1px 0 #5546c9}
+
+  .results{display:flex;flex-direction:column;overflow:hidden}
+  .res-tabs{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .res-meta{margin-left:auto;font-size:13px;color:var(--muted);font-weight:600}
+  .res-body{flex:1;overflow:auto}
+  table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+  .grid th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:800;color:var(--muted);padding:10px 16px;border-bottom:2px solid var(--line);white-space:nowrap;font-size:13px}
+  .grid td{padding:9px 16px;white-space:nowrap;border-bottom:1px solid var(--line)}
+  .grid tbody tr:nth-child(even) td{background:#fdfbf7}
+  .grid tbody tr:hover td{background:var(--primary-soft)}
+  .grid td.num{font-family:var(--mono);font-size:13px;color:#b26500;text-align:right}
+  .grid td.null{color:var(--dim);font-style:italic}
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:100%;color:var(--muted);text-align:center;padding:24px;line-height:1.6}
+  .empty .big{font-size:34px}
+  .err{margin:16px;padding:16px 18px;border-radius:14px;background:var(--coral-soft);color:#7d2b30;line-height:1.6}
+  .err h4{margin:0 0 4px;font-size:15px}
+  .err details{margin-top:8px;font-size:12.5px;color:#a3383d}
+  .err summary{cursor:pointer;font-weight:700}
+  .err pre{font-family:var(--mono);white-space:pre-wrap;margin:6px 0 0}
+
+  /* Success modal + confetti */
+  .overlay{position:fixed;inset:0;background:rgba(43,42,51,.35);backdrop-filter:blur(4px);display:none;place-items:center;z-index:20}
+  .overlay.show{display:grid}
+  .modal{width:min(400px,92vw);background:var(--card);border-radius:24px;padding:30px 28px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.15);animation:pop .4s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+  .modal .buddy{width:84px;height:84px;margin:0 auto 6px}
+  .modal h2{margin:0 0 6px;font-size:24px;font-weight:800}
+  .modal p{color:var(--muted);margin:0 0 20px;line-height:1.6}
+  .xp-gain{display:inline-block;color:#a06400;background:var(--sun-soft);font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px}
+  .modal .submit{width:100%}
+  .confetti{position:fixed;top:-12px;width:10px;height:14px;border-radius:3px;z-index:25;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--text);color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;font-weight:700;transition:transform .3s;z-index:30}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast code{color:#c4bbff}
+
+  @media (max-width:1080px){
+    .body{grid-template-columns:1fr}
+    .sidebar{display:none}
+    .work{min-height:760px}
+    .greet{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= TOP BAR ================= -->
+  <header class="topbar">
+    <div class="brand"><div class="logo">✦</div>Querylab</div>
+    <div class="greet">Hey there 👋 Small steps, big skills. You've got this.</div>
+    <div class="stats">
+      <div class="chip" title="Experience points">⭐ <span id="xp">0</span> <small>XP</small></div>
+      <div class="chip" title="Lessons solved on the first try in a row">🔥 <span id="streak">0</span> <small>streak</small></div>
+      <div class="engine" id="engine"><i></i>Warming up…</div>
+    </div>
+  </header>
+
+  <div class="body">
+
+    <!-- ================= SIDEBAR: course map ================= -->
+    <nav class="card scroll sidebar">
+      <div class="journey">
+        <h4>Your SQL journey</h4>
+        <p id="journeyText">8 bite-sized lessons · about 5 min each</p>
+        <div class="progress"><i id="progressBar"></i></div>
+      </div>
+      <div id="lessonList"></div>
+      <div class="side-foot">🌱 <b>Coming soon:</b> CASE expressions, window functions, CTEs &amp; real-world projects</div>
+    </nav>
+
+    <!-- ================= LESSON PANEL ================= -->
+    <section class="card scroll lesson">
+      <div class="tabs">
+        <button class="tab active" data-pane="learn">📘 Lesson</button>
+        <button class="tab" data-pane="schema">🗂️ Tables</button>
+        <button class="tab" data-pane="cheat">📝 Cheat sheet</button>
+      </div>
+
+      <div class="pane active" id="pane-learn">
+        <span class="eyebrow" id="lessonModule">Module</span>
+        <h1 id="lessonTitle">Lesson</h1>
+        <div class="concept" id="lessonConcept"></div>
+
+        <div class="example">
+          <div class="example-head">Here's an example <button class="mini-btn" id="tryExample">▶ Try it</button></div>
+          <pre id="lessonExample"></pre>
+        </div>
+
+        <div class="task">
+          <h3>🎯 Your turn!</h3>
+          <p id="lessonTask"></p>
+        </div>
+
+        <div class="helpers">
+          <button class="ghost" id="hintBtn">💡 Give me a hint</button>
+          <button class="ghost" id="solBtn">🙈 Peek at the answer</button>
+          <button class="ghost" id="resetBtn">↺ Start over</button>
+        </div>
+        <div class="reveal" id="hintBox"></div>
+        <div class="reveal" id="solBox"><pre></pre></div>
+      </div>
+
+      <div class="pane" id="pane-schema">
+        <p class="hint-line">These are the tables you can explore. Click a column name to drop it into your query ✨<br>
+          <span class="tag pk">KEY</span> identifies each row · <span class="tag fk">LINK</span> points to another table</p>
+        <div id="schemaList"></div>
+      </div>
+
+      <div class="pane" id="pane-cheat">
+        <p class="hint-line">Keep this handy. Nobody memorises it all on day one!</p>
+        <div class="example"><div class="example-head">The order you write things in</div>
+<pre>SELECT   which columns
+FROM     which table
+JOIN     another table ON how they match
+WHERE    keep rows that…
+GROUP BY bundle rows by…
+HAVING   keep bundles that…
+ORDER BY sort by… [ASC | DESC]
+LIMIT    only the first n rows;</pre></div>
+        <div class="example"><div class="example-head">Counting &amp; maths</div>
+<pre>COUNT(*)  SUM(x)  AVG(x)
+MIN(x)    MAX(x)  ROUND(x, 2)</pre></div>
+        <div class="example"><div class="example-head">Comparing things</div>
+<pre>=  !=  &lt;  &gt;  &lt;=  &gt;=
+AND  OR  NOT  IN (...)  BETWEEN a AND b
+LIKE 'A%'   IS NULL   IS NOT NULL</pre></div>
+      </div>
+    </section>
+
+    <!-- ================= WORKSPACE: editor + results ================= -->
+    <section class="work">
+      <div class="card editor-wrap">
+        <div class="editor-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="file">Your query</span>
+          <span class="spacer"></span>
+          <span class="kbd">Shortcut: <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+        </div>
+        <div class="editor">
+          <div class="gutter" id="gutter">1</div>
+          <div class="code-area">
+            <pre id="highlight" aria-hidden="true"></pre>
+            <div class="placeholder" id="placeholder">Start typing your SQL here…</div>
+            <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="SQL editor"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card actionbar">
+        <svg class="buddy" id="buddy" viewBox="0 0 64 64" aria-hidden="true">
+          <ellipse cx="32" cy="54" rx="18" ry="4" fill="#000" opacity=".06"/>
+          <path d="M12 16v30c0 4.4 9 8 20 8s20-3.6 20-8V16" fill="#8b7cf6"/>
+          <path d="M12 28c0 4.4 9 8 20 8s20-3.6 20-8" fill="none" stroke="#7562ea" stroke-width="2"/>
+          <ellipse cx="32" cy="16" rx="20" ry="8" fill="#b3a8ff"/>
+          <circle cx="25" cy="38" r="3.2" fill="#2b2a33"/><circle cx="39" cy="38" r="3.2" fill="#2b2a33"/>
+          <circle cx="26" cy="37" r="1" fill="#fff"/><circle cx="40" cy="37" r="1" fill="#fff"/>
+          <path id="mouth" d="M27 45q5 4 10 0" stroke="#2b2a33" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <circle cx="19" cy="44" r="2.6" fill="#ff9fb0" opacity=".7"/><circle cx="45" cy="44" r="2.6" fill="#ff9fb0" opacity=".7"/>
+        </svg>
+        <div class="bubble" id="bubble">Hi, I'm Dot! I'll cheer you on as you go. 💜</div>
+        <div class="btns">
+          <button class="run" id="runBtn">▶ Run</button>
+          <button class="submit" id="checkBtn">Check my answer</button>
+        </div>
+      </div>
+
+      <div class="card results">
+        <div class="res-tabs">
+          <button class="tab active" data-res="mine">Your result</button>
+          <button class="tab" data-res="expected">What we're aiming for</button>
+          <span class="res-meta" id="resMeta"></span>
+        </div>
+        <div class="res-body" id="resBody"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Success modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <svg class="buddy" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M12 16v30c0 4.4 9 8 20 8s20-3.6 20-8V16" fill="#8b7cf6"/>
+      <ellipse cx="32" cy="16" rx="20" ry="8" fill="#b3a8ff"/>
+      <path d="M22 38q3-4 6 0M36 38q3-4 6 0" stroke="#2b2a33" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M25 44q7 7 14 0z" fill="#2b2a33"/>
+      <circle cx="19" cy="44" r="2.6" fill="#ff9fb0"/><circle cx="45" cy="44" r="2.6" fill="#ff9fb0"/>
+    </svg>
+    <h2 id="modalTitle">You did it!</h2>
+    <p id="modalText"></p>
+    <button class="submit" id="nextBtn">Next lesson →</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   DATA: practice database (workplace-themed)
+   ========================================================= */
+const SEED = `
+CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT, location TEXT);
+INSERT INTO departments VALUES
+ (1,'Engineering','New York'),(2,'Finance','London'),(3,'Operations','Chicago'),(4,'Marketing','New York'),(5,'Legal','Remote');
+
+CREATE TABLE employees (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, title TEXT,
+  dept_id INTEGER REFERENCES departments(id), salary INTEGER, hire_date TEXT, manager_id INTEGER);
+INSERT INTO employees VALUES
+ (1,'Ava','Chen','VP Engineering',1,185000,'2017-03-14',NULL),
+ (2,'Marcus','Reid','Senior Engineer',1,142000,'2019-06-01',1),
+ (3,'Priya','Nair','Engineer',1,118000,'2021-09-20',2),
+ (4,'Tom','Walsh','Engineer',1,112000,'2022-02-07',2),
+ (5,'Elena','Rossi','CFO',2,195000,'2016-11-02',NULL),
+ (6,'Daniel','Okafor','Financial Analyst',2,88000,'2020-04-15',5),
+ (7,'Hannah','Kim','Accountant',2,76000,'2021-01-11',5),
+ (8,'Luis','Garcia','Ops Manager',3,104000,'2018-08-23',NULL),
+ (9,'Grace','Patel','Ops Analyst',3,69000,'2023-05-30',8),
+ (10,'Noah','Brooks','Logistics Coordinator',3,61000,'2024-01-08',8),
+ (11,'Mia','Santos','Marketing Lead',4,121000,'2019-10-12',NULL),
+ (12,'Jack','Turner','Content Strategist',4,72000,'2022-07-19',11),
+ (13,'Zoe','Martin','Data Analyst',NULL,83000,'2024-03-04',NULL);
+
+CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, dept_id INTEGER REFERENCES departments(id), budget INTEGER, status TEXT);
+INSERT INTO projects VALUES
+ (1,'Platform Migration',1,450000,'active'),(2,'Mobile App v2',1,300000,'planning'),
+ (3,'Q4 Audit',2,90000,'active'),(4,'Warehouse Automation',3,260000,'active'),
+ (5,'Brand Refresh',4,120000,'done'),(6,'Cost Dashboard',2,40000,'done');
+
+CREATE TABLE assignments (employee_id INTEGER REFERENCES employees(id), project_id INTEGER REFERENCES projects(id), hours INTEGER);
+INSERT INTO assignments VALUES
+ (2,1,320),(3,1,280),(4,2,150),(3,2,60),(6,3,200),(7,3,240),(6,6,90),
+ (9,4,300),(10,4,180),(8,4,120),(12,5,210),(11,5,95),(13,6,140);
+`;
+
+const SCHEMA = [
+  {name:'employees', emoji:'🧑‍💼', rows:13, cols:[
+    ['id','number','pk'],['first_name','text'],['last_name','text'],['title','text'],
+    ['dept_id','number','fk'],['salary','number'],['hire_date','text'],['manager_id','number','fk']]},
+  {name:'departments', emoji:'🏢', rows:5, cols:[['id','number','pk'],['name','text'],['location','text']]},
+  {name:'projects', emoji:'🚀', rows:6, cols:[['id','number','pk'],['name','text'],['dept_id','number','fk'],['budget','number'],['status','text']]},
+  {name:'assignments', emoji:'📋', rows:13, cols:[['employee_id','number','fk'],['project_id','number','fk'],['hours','number']]},
+];
+
+/* =========================================================
+   LESSONS: add more by appending objects here.
+   ordered:true  -> row order must match (lessons about ORDER BY)
+   ========================================================= */
+const LESSONS = [
+  { module:'Basics', title:'Your first SELECT',
+    concept:`<p>Every SQL query starts with a simple question: <em>which columns do I want, and from which table?</em></p>
+             <p><code>SELECT</code> lists the columns, <code>FROM</code> names the table. Want everything? Use <code>*</code>.</p>`,
+    example:`SELECT name, location\nFROM departments;`,
+    task:`List the <b>first_name</b>, <b>last_name</b> and <b>title</b> of every employee.`,
+    hint:`Put the three column names after SELECT, separated by commas.`,
+    solution:`SELECT first_name, last_name, title\nFROM employees;`,
+    starter:`-- Write your query below\nSELECT \nFROM employees;` },
+
+  { module:'Basics', title:'Filtering with WHERE',
+    concept:`<p><code>WHERE</code> keeps only the rows that match a condition. Join conditions together with <code>AND</code> or <code>OR</code>.</p>
+             <p>Text goes in single quotes, like <code>title = 'Engineer'</code>. Numbers don't need quotes.</p>`,
+    example:`SELECT name, budget\nFROM projects\nWHERE status = 'active' AND budget > 100000;`,
+    task:`Find the <b>first_name</b> and <b>salary</b> of employees in department <b>1</b> who earn <b>more than 115,000</b>.`,
+    hint:`You need two conditions: one about dept_id and one about salary, joined with AND.`,
+    solution:`SELECT first_name, salary\nFROM employees\nWHERE dept_id = 1 AND salary > 115000;`,
+    starter:`SELECT first_name, salary\nFROM employees\n`},
+
+  { module:'Basics', title:'Sorting & limiting',
+    concept:`<p><code>ORDER BY</code> sorts your results, smallest first by default. Add <code>DESC</code> to flip it.</p>
+             <p><code>LIMIT n</code> keeps just the first <em>n</em> rows. Together they answer “top 3” style questions.</p>`,
+    example:`SELECT name, budget\nFROM projects\nORDER BY budget DESC\nLIMIT 2;`,
+    task:`Who are the <b>3 highest-paid</b> employees? Show <b>first_name</b> and <b>salary</b>, highest first.`,
+    hint:`Sort by salary from biggest to smallest, then keep only 3 rows.`,
+    solution:`SELECT first_name, salary\nFROM employees\nORDER BY salary DESC\nLIMIT 3;`,
+    starter:`SELECT first_name, salary\nFROM employees\n`, ordered:true },
+
+  { module:'Summarising data', title:'Counting & averages',
+    concept:`<p>Aggregate functions turn many rows into one handy number: <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> and <code>MAX</code>.</p>
+             <p>Give the result a friendly name with <code>AS</code>, like <code>COUNT(*) AS headcount</code>.</p>`,
+    example:`SELECT COUNT(*) AS projects,\n       SUM(budget) AS total_budget\nFROM projects;`,
+    task:`Show how many employees there are as <b>headcount</b>, and their average salary rounded to a whole number as <b>avg_salary</b>.`,
+    hint:`ROUND(AVG(salary)) gives you a whole number.`,
+    solution:`SELECT COUNT(*) AS headcount,\n       ROUND(AVG(salary)) AS avg_salary\nFROM employees;`,
+    starter:`SELECT \nFROM employees;` },
+
+  { module:'Summarising data', title:'Grouping with GROUP BY',
+    concept:`<p><code>GROUP BY</code> bundles rows together and runs your count or average <em>for each bundle</em>.</p>
+             <p><code>WHERE</code> filters rows <em>before</em> they're bundled. <code>HAVING</code> filters the bundles <em>after</em>.</p>`,
+    example:`SELECT status, COUNT(*) AS n\nFROM projects\nGROUP BY status;`,
+    task:`For each <b>dept_id</b>, show the number of employees as <b>headcount</b>, but only for departments with <b>3 or more</b> people.`,
+    hint:`Group by dept_id, then use HAVING COUNT(*) >= 3.`,
+    solution:`SELECT dept_id, COUNT(*) AS headcount\nFROM employees\nGROUP BY dept_id\nHAVING COUNT(*) >= 3;`,
+    starter:`SELECT dept_id, COUNT(*) AS headcount\nFROM employees\n` },
+
+  { module:'Joining tables', title:'Matching tables with JOIN',
+    concept:`<p>Real data is spread across tables. <code>JOIN … ON</code> stitches rows together wherever their IDs match.</p>
+             <p>Short nicknames help: write <code>employees e</code> and then <code>e.first_name</code>.</p>`,
+    example:`SELECT p.name, d.name AS department\nFROM projects p\nJOIN departments d ON p.dept_id = d.id;`,
+    task:`List each employee's <b>first_name</b> next to their department's <b>name</b> (call it <b>department</b>). It's fine to skip anyone without a department.`,
+    hint:`Match e.dept_id to d.id.`,
+    solution:`SELECT e.first_name, d.name AS department\nFROM employees e\nJOIN departments d ON e.dept_id = d.id;`,
+    starter:`SELECT e.first_name, \nFROM employees e\n` },
+
+  { module:'Joining tables', title:'Finding gaps with LEFT JOIN',
+    concept:`<p>A normal <code>JOIN</code> drops rows that have no match. A <code>LEFT JOIN</code> keeps every row from the first table and fills the gaps with <code>NULL</code>.</p>
+             <p>That makes it great for spotting what's <em>missing</em>: just look for <code>IS NULL</code>.</p>`,
+    example:`SELECT e.first_name, d.name\nFROM employees e\nLEFT JOIN departments d ON e.dept_id = d.id;`,
+    task:`Which <b>departments don't have any projects</b>? Show just the department <b>name</b>.`,
+    hint:`LEFT JOIN projects onto departments, then keep rows where p.id IS NULL.`,
+    solution:`SELECT d.name\nFROM departments d\nLEFT JOIN projects p ON p.dept_id = d.id\nWHERE p.id IS NULL;`,
+    starter:`SELECT d.name\nFROM departments d\n` },
+
+  { module:'Going further', title:'Queries inside queries',
+    concept:`<p>A subquery is a little query tucked inside brackets. It runs first, and the main query uses its answer.</p>
+             <p>Super handy for questions like “who's above average?”</p>`,
+    example:`SELECT name, budget\nFROM projects\nWHERE budget > (SELECT AVG(budget) FROM projects);`,
+    task:`Find employees who earn <b>more than the company average</b>. Show <b>first_name</b> and <b>salary</b>.`,
+    hint:`Inside the brackets, work out the average salary across all employees.`,
+    solution:`SELECT first_name, salary\nFROM employees\nWHERE salary > (SELECT AVG(salary) FROM employees);`,
+    starter:`SELECT first_name, salary\nFROM employees\nWHERE salary > ( );` },
+];
+
+const CHEERS = ['Let\'s do this! 💪','Ooh, a fun one!','You\'re getting the hang of this!','Halfway there, nice going! 🎉','This one\'s super useful at work.','JOINs are where SQL gets powerful ✨','A little detective work this time 🔍','Last one! You\'ve totally got this.'];
+
+/* =========================================================
+   STATE  (TODO for dev: persist to backend / localStorage)
+   ========================================================= */
+const state = { idx:0, done:new Set(), xp:0, streak:0, attempts:{}, editorCache:{} };
+let SQL = null;
+let lastMine = null, lastExpected = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------------- Dot, the helper ---------------- */
+function say(html, mood = ''){
+  const b = $('#bubble'), buddy = $('#buddy'), mouth = $('#mouth');
+  b.className = 'bubble ' + mood; b.innerHTML = `<span>${html}</span>`;
+  mouth.setAttribute('d', mood === 'bad' ? 'M28 46q4-3 8 0' : mood === 'ok' ? 'M26 44q6 6 12 0' : 'M27 45q5 4 10 0');
+  buddy.classList.remove('bounce','oops'); void buddy.offsetWidth;
+  buddy.classList.add(mood === 'bad' ? 'oops' : 'bounce');
+}
+
+/* ---------------- SQL engine ---------------- */
+function freshDb(){ const db = new SQL.Database(); db.run(SEED); return db; }
+function execSql(sql){
+  const db = freshDb();               // fresh DB every run, so learners can't break the data
+  try{ const r = db.exec(sql); return r.length ? r[r.length-1] : {columns:[], values:[]}; }
+  finally{ db.close(); }
+}
+function safeExec(sql){
+  const t = performance.now();
+  try{ return { result: execSql(sql), ms: performance.now() - t }; }
+  catch(e){ return { error: e.message }; }
+}
+
+/* ---------------- Syntax highlighting ---------------- */
+const KW = 'SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|DISTINCT|ASC|DESC|BETWEEN|LIKE|CASE|WHEN|THEN|ELSE|END|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|WITH|EXISTS';
+const FN = 'COUNT|SUM|AVG|MIN|MAX|ROUND|UPPER|LOWER|LENGTH|COALESCE|SUBSTR|DATE|STRFTIME|CAST|IFNULL';
+const TOKEN_RE = new RegExp(`(--[^\\n]*)|('(?:[^']|'')*'?)|\\b(\\d+(?:\\.\\d+)?)\\b|\\b(${FN})(?=\\s*\\()|\\b(${KW})\\b`, 'gi');
+function highlight(src){
+  let out = '', last = 0;
+  src.replace(TOKEN_RE, (m, com, str, num, fn, kw, off) => {
+    out += esc(src.slice(last, off));
+    const cls = com ? 'com' : str ? 'str' : num ? 'num' : fn ? 'fn' : 'kw';
+    out += `<span class="tok-${cls}">${esc(m)}</span>`;
+    last = off + m.length; return m;
+  });
+  return out + esc(src.slice(last)) + '\n';
+}
+const code = $('#code'), hl = $('#highlight'), gutter = $('#gutter');
+function syncEditor(){
+  hl.innerHTML = highlight(code.value);
+  gutter.textContent = Array.from({length: code.value.split('\n').length}, (_, i) => i+1).join('\n');
+  $('#placeholder').style.display = code.value ? 'none' : 'block';
+  state.editorCache[state.idx] = code.value;
+}
+code.addEventListener('input', syncEditor);
+code.addEventListener('scroll', () => { hl.scrollTop = code.scrollTop; hl.scrollLeft = code.scrollLeft; gutter.scrollTop = code.scrollTop; });
+code.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); e.shiftKey ? check() : run(); }
+  if (e.key === 'Tab'){ e.preventDefault(); insertAtCursor('  '); }
+});
+function insertAtCursor(text){
+  const s = code.selectionStart, en = code.selectionEnd;
+  code.value = code.value.slice(0, s) + text + code.value.slice(en);
+  code.selectionStart = code.selectionEnd = s + text.length;
+  code.focus(); syncEditor();
+}
+
+/* ---------------- Rendering ---------------- */
+function renderSidebar(){
+  let html = '', mod = null;
+  LESSONS.forEach((l, i) => {
+    if (l.module !== mod){ mod = l.module; html += `<div class="mod-title">${esc(mod)}</div>`; }
+    const cls = [i === state.idx ? 'active' : '', state.done.has(i) ? 'done' : ''].join(' ');
+    html += `<button class="lesson-btn ${cls}" data-i="${i}"><span class="status">${state.done.has(i) ? '✓' : i+1}</span>${esc(l.title)}</button>`;
+  });
+  $('#lessonList').innerHTML = html;
+  $('#lessonList').querySelectorAll('.lesson-btn').forEach(b => b.onclick = () => loadLesson(+b.dataset.i));
+}
+
+function renderSchema(){
+  $('#schemaList').innerHTML = SCHEMA.map(t => `
+    <div class="table-card">
+      <header>${t.emoji} ${t.name}<span>${t.rows} rows</span></header>
+      ${t.cols.map(([c, type, k]) => `<div class="col-row" data-col="${c}">
+        <span>${c}${k === 'pk' ? '<span class="tag pk">KEY</span>' : k === 'fk' ? '<span class="tag fk">LINK</span>' : ''}</span>
+        <span class="t">${type}</span></div>`).join('')}
+    </div>`).join('');
+  $('#schemaList').querySelectorAll('.col-row').forEach(r => r.onclick = () => { insertAtCursor(r.dataset.col); toast(`Added <code>${r.dataset.col}</code> to your query`); });
+}
+
+function renderProgress(){
+  const n = state.done.size, total = LESSONS.length;
+  $('#progressBar').style.width = (n / total * 100) + '%';
+  $('#journeyText').textContent = n === 0 ? `${total} bite-sized lessons · about 5 min each`
+    : n === total ? 'All done! You\'re a SQL star 🌟' : `${n} of ${total} done. Keep it up!`;
+  $('#xp').textContent = state.xp; $('#streak').textContent = state.streak;
+}
+
+function loadLesson(i){
+  state.idx = i; const l = LESSONS[i];
+  $('#lessonModule').textContent = `${l.module} · Lesson ${i+1} of ${LESSONS.length}`;
+  $('#lessonTitle').textContent = l.title;
+  $('#lessonConcept').innerHTML = l.concept;
+  $('#lessonExample').innerHTML = highlight(l.example);
+  $('#lessonTask').innerHTML = l.task;
+  $('#hintBox').innerHTML = '💡 ' + esc(l.hint); $('#hintBox').classList.remove('show');
+  $('#solBox pre').innerHTML = highlight(l.solution); $('#solBox').classList.remove('show');
+  code.value = state.editorCache[i] ?? l.starter; syncEditor();
+  lastMine = null; lastExpected = SQL ? safeExec(l.solution).result : null;
+  setResView('mine'); renderSidebar(); switchPane('learn');
+  say(state.done.has(i) ? 'You\'ve already solved this one. Feel free to practise again! 😊' : CHEERS[i % CHEERS.length]);
+}
+
+function renderTable(res){
+  if (!res || !res.columns.length) return `<div class="empty"><div class="big">🤷</div>Your query ran, but no rows came back.<br>Check your WHERE conditions?</div>`;
+  const head = res.columns.map(c => `<th>${esc(c)}</th>`).join('');
+  const rows = res.values.slice(0, 200).map(r => '<tr>' + r.map(v =>
+    v === null ? `<td class="null">empty</td>` : `<td class="${typeof v === 'number' ? 'num' : ''}">${esc(typeof v === 'number' ? v.toLocaleString() : v)}</td>`).join('') + '</tr>').join('');
+  return `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function setResView(v){
+  document.querySelectorAll('[data-res]').forEach(t => t.classList.toggle('active', t.dataset.res === v));
+  const body = $('#resBody'), meta = $('#resMeta');
+  if (v === 'expected'){
+    body.innerHTML = lastExpected ? renderTable(lastExpected) : `<div class="empty"><div class="big">⏳</div>Still warming up…</div>`;
+    meta.textContent = lastExpected ? `${lastExpected.values.length} rows` : '';
+    return;
+  }
+  if (!lastMine){ body.innerHTML = `<div class="empty"><div class="big">🧪</div>Your results will show up here.<br>Write a query, then press <b>Run</b> to try it out.</div>`; meta.textContent = ''; return; }
+  if (lastMine.error){
+    const f = friendly(lastMine.error);
+    body.innerHTML = `<div class="err"><h4>${f.title}</h4>${f.tip}
+      <details><summary>Show the technical message</summary><pre>${esc(lastMine.error)}</pre></details></div>`;
+    meta.textContent = ''; return;
+  }
+  body.innerHTML = renderTable(lastMine.result);
+  const n = lastMine.result.values.length;
+  meta.textContent = `${n} ${n === 1 ? 'row' : 'rows'} · ${lastMine.ms < 1 ? 'instant' : lastMine.ms.toFixed(0) + ' ms'} ⚡`;
+}
+
+/* Beginner-friendly error explanations */
+function friendly(msg){
+  let m;
+  if ((m = msg.match(/no such column: (\S+)/i))) return {title:`Hmm, I can't find a column called "${esc(m[1])}"`, tip:'Double-check the spelling in the 🗂️ Tables tab. It might also live in a different table.', short:`Can't find <code>${esc(m[1])}</code>. Check the Tables tab for the spelling.`};
+  if ((m = msg.match(/no such table: (\S+)/i))) return {title:`There's no table called "${esc(m[1])}"`, tip:'The tables are <b>employees</b>, <b>departments</b>, <b>projects</b> and <b>assignments</b>.', short:'Check the table name. There are 4 to pick from in the Tables tab.'};
+  if (/incomplete input/i.test(msg)) return {title:'Looks like the query stops a bit early', tip:'Something might be missing at the end, like a table name after FROM or a closing bracket.', short:'Your query seems unfinished. Is something missing at the end?'};
+  if (/syntax error/i.test(msg)) return {title:'SQL got a little confused by the wording', tip:'Common culprits: a missing comma between columns, or clauses in the wrong order. The 📝 Cheat sheet shows the right order.', short:'Check for a missing comma or clauses in the wrong order.'};
+  if (/ambiguous/i.test(msg)) return {title:'Two tables have a column with that name', tip:'Add the table nickname in front so SQL knows which one you mean, like <code>e.id</code> or <code>d.id</code>.', short:'Add a nickname in front, like <code>e.id</code>.'};
+  if (/misuse of aggregate/i.test(msg)) return {title:'Counts and averages can\'t go in WHERE', tip:'To filter groups after counting, use <b>HAVING</b> instead.', short:'Try HAVING instead of WHERE for counts.'};
+  return {title:'Something didn\'t quite work', tip:'Take a look at your query line by line. You\'re close!', short:'Something\'s off. Have another look, you\'re close!'};
+}
+
+/* ---------------- Actions ---------------- */
+function run(){
+  if (!SQL){ toast('Still warming up the database, one sec…'); return null; }
+  lastMine = safeExec(code.value);
+  setResView('mine');
+  if (lastMine.error) say(friendly(lastMine.error).short, 'bad');
+  else say('It ran! 🎉 Compare it with “What we\'re aiming for”, then hit <b>Check my answer</b>.');
+  return lastMine;
+}
+
+function sameResult(a, b, ordered){
+  if (!a || !b || a.columns.length !== b.columns.length) return false;
+  const norm = r => r.values.map(row => JSON.stringify(row.map(v => typeof v === 'number' ? Math.round(v*100)/100 : v)));
+  let x = norm(a), y = norm(b);
+  if (!ordered){ x.sort(); y.sort(); }
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+function check(){
+  const r = run(); if (!r || r.error) return;
+  const l = LESSONS[state.idx];
+  state.attempts[state.idx] = (state.attempts[state.idx] || 0) + 1;
+  if (sameResult(r.result, lastExpected, l.ordered)){
+    say('Yes! That\'s exactly right! 🥳', 'ok');
+    if (!state.done.has(state.idx)){
+      const first = state.attempts[state.idx] === 1, gain = first ? 50 : 30;
+      state.done.add(state.idx); state.xp += gain; state.streak = first ? state.streak + 1 : 0;
+      const last = state.done.size === LESSONS.length;
+      $('#modalTitle').textContent = last ? 'You finished the course! 🌟' : first ? 'First try, amazing!' : 'You did it!';
+      $('#modalText').innerHTML = `<span class="xp-gain">+${gain} XP</span><br>${last ? 'That\'s every lesson. Seriously impressive work.' : `${state.done.size} of ${LESSONS.length} lessons done. On to the next one?`}`;
+      $('#nextBtn').textContent = state.idx === LESSONS.length - 1 ? 'Back to the start' : 'Next lesson →';
+      setTimeout(() => { $('#overlay').classList.add('show'); confetti(); }, 350);
+      renderProgress(); renderSidebar();
+    }
+  } else {
+    const mine = r.result, exp = lastExpected;
+    const msg = !exp ? 'Not quite yet. Have another go!' :
+      mine.columns.length !== exp.columns.length ? `So close! We're looking for <b>${exp.columns.length}</b> column${exp.columns.length>1?'s':''}, and you've got ${mine.columns.length}.` :
+      mine.values.length !== exp.values.length ? `Nearly! We want <b>${exp.values.length}</b> row${exp.values.length>1?'s':''}, and you've got ${mine.values.length}. Check your filters.` :
+      l.ordered ? 'Right rows, just in a different order. Check your ORDER BY!' :
+      'The shape is right, but some values differ. Peek at “What we\'re aiming for”.';
+    say(msg + (state.attempts[state.idx] >= 2 ? ' Stuck? Try 💡 <b>Give me a hint</b>.' : ''), 'hint');
+  }
+}
+
+function confetti(){
+  const colors = ['#6d5ce8','#22b07d','#f5a524','#f0646a','#0ea5e9','#ff9fb0'];
+  for (let i = 0; i < 70; i++){
+    const c = document.createElement('div'); c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.6 + 's';
+    c.style.animationDelay = Math.random() * .3 + 's';
+    c.style.transform = `rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(c); setTimeout(() => c.remove(), 3600);
+  }
+}
+
+/* ---------------- UI wiring ---------------- */
+function switchPane(p){
+  document.querySelectorAll('[data-pane]').forEach(t => t.classList.toggle('active', t.dataset.pane === p));
+  document.querySelectorAll('.pane').forEach(el => el.classList.toggle('active', el.id === 'pane-' + p));
+}
+document.querySelectorAll('[data-pane]').forEach(t => t.onclick = () => switchPane(t.dataset.pane));
+document.querySelectorAll('[data-res]').forEach(t => t.onclick = () => setResView(t.dataset.res));
+$('#runBtn').onclick = run;
+$('#checkBtn').onclick = check;
+$('#hintBtn').onclick = () => { $('#hintBox').classList.toggle('show'); };
+$('#solBtn').onclick = () => { $('#solBox').classList.toggle('show'); if ($('#solBox').classList.contains('show')) say('No shame in peeking! Try typing it out yourself. That\'s how it sticks. 🧠'); };
+$('#resetBtn').onclick = () => { code.value = LESSONS[state.idx].starter; syncEditor(); say('Fresh start! ✨'); };
+$('#tryExample').onclick = () => { code.value = LESSONS[state.idx].example; syncEditor(); run(); say('That\'s the example running. Now tweak it to solve the challenge!'); };
+$('#nextBtn').onclick = () => { $('#overlay').classList.remove('show'); loadLesson((state.idx + 1) % LESSONS.length); };
+$('#overlay').onclick = e => { if (e.target.id === 'overlay') $('#overlay').classList.remove('show'); };
+
+let toastT;
+function toast(html){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ---------------- Boot ---------------- */
+renderSchema(); renderProgress(); loadLesson(0);
+say('Hi, I\'m Dot! 👋 Read the lesson on the left, then write your query up top. I\'ll help along the way.');
+(async () => {
+  try{
+    SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${f}` });
+    $('#engine').innerHTML = '<i style="background:var(--mint)"></i>Ready to go';
+    lastExpected = safeExec(LESSONS[state.idx].solution).result;
+  }catch(e){
+    $('#engine').innerHTML = '<i style="background:var(--sun)"></i>Practice mode';
+  }
+})();
+</script>
+</body>
+</html>
