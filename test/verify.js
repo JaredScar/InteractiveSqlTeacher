@@ -23,18 +23,19 @@ vm.createContext(sandbox);
 const source = [
   fs.readFileSync(path.join(root, 'js/course.js'), 'utf8'),
   fs.readFileSync(path.join(root, 'js/check.js'), 'utf8'),
-  'globalThis.__api = { LESSONS, SCHEMA, SEED, analyzeResult, friendlyError };',
+  'globalThis.__api = { LESSONS, SCHEMA, SEED, analyzeResult, friendlyError, missingKeyword };',
 ].join('\n');
 vm.runInContext(source, sandbox);
 const rawApi = sandbox.__api;
-const { analyzeResult, friendlyError } = rawApi;
+const { analyzeResult, friendlyError, missingKeyword } = rawApi;
 const { LESSONS, SCHEMA, SEED } = JSON.parse(JSON.stringify({
   LESSONS: rawApi.LESSONS,
   SCHEMA: rawApi.SCHEMA,
   SEED: rawApi.SEED,
 }));
 
-assert.strictEqual(LESSONS.length, 8);
+assert.strictEqual(LESSONS.length, 13);
+assert.strictEqual(LESSONS.filter(lesson => lesson.module === 'Real-world projects').length, 2);
 
 function siteBase(baseURI) {
   const url = new URL(baseURI);
@@ -132,10 +133,49 @@ assert.strictEqual(
       const names = result.values.map(row => row[0]).sort();
       assert.deepStrictEqual(names, ['Ava', 'Elena', 'Marcus', 'Mia', 'Priya', 'Tom']);
     },
+    result => {
+      const bands = {};
+      result.values.forEach(row => {
+        bands[row[2]] = bands[row[2]] || [];
+        bands[row[2]].push(row[0]);
+      });
+      Object.keys(bands).forEach(band => bands[band].sort());
+      assert.deepStrictEqual(bands, {
+        high: ['Ava', 'Elena'],
+        mid: ['Luis', 'Marcus', 'Mia', 'Priya', 'Tom'],
+        building: ['Daniel', 'Grace', 'Hannah', 'Jack', 'Noah', 'Zoe'],
+      });
+    },
+    result => {
+      const byName = Object.fromEntries(result.values.map(row => [row[0], row]));
+      assert.strictEqual(result.values.length, 13);
+      assert.deepStrictEqual(byName.Elena, ['Elena', 195000, 1]);
+      assert.deepStrictEqual(byName.Ava, ['Ava', 185000, 2]);
+      assert.deepStrictEqual(byName.Noah, ['Noah', 61000, 13]);
+      const ranks = result.values.map(row => row[2]).sort((a, b) => a - b);
+      assert.deepStrictEqual(ranks, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    },
+    result => {
+      const rows = result.values.map(row => row.join(':')).sort();
+      assert.deepStrictEqual(rows, ['1:4', '2:3', '3:3']);
+    },
+    result => {
+      const rows = result.values.map(row => row.join(':')).sort();
+      assert.deepStrictEqual(rows, ['Daniel:2', 'Priya:2']);
+    },
+    result => {
+      const rows = result.values.map(row => row.join(':')).sort();
+      assert.deepStrictEqual(rows, [
+        'Platform Migration:Engineering:600',
+        'Q4 Audit:Finance:440',
+        'Warehouse Automation:Operations:600',
+      ]);
+    },
   ];
 
   LESSONS.forEach((lesson, i) => {
-    assert.match(lesson.solution, /^\s*SELECT\b/i, 'lesson ' + i + ' solution');
+    assert.match(lesson.solution, /^\s*(SELECT|WITH)\b/i, 'lesson ' + i + ' solution');
+    if (lesson.must) assert.strictEqual(missingKeyword(lesson.solution, lesson.must), null, lesson.title);
     assert.doesNotMatch(lesson.solution, /\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
     const example = query(lesson.example);
     assert.ok(example.columns.length > 0, 'example ' + i);
@@ -202,6 +242,17 @@ assert.strictEqual(
 
   const ambiguousMsg = queryError('SELECT id FROM employees e JOIN departments d ON e.dept_id = d.id');
   assert.match(friendlyError(ambiguousMsg).short, /e\.id/);
+
+  assert.strictEqual(missingKeyword('SELECT 1', ['CASE']), 'CASE');
+  assert.strictEqual(missingKeyword('SELECT CASE WHEN 1 THEN 1 END', ['CASE']), null);
+  assert.strictEqual(missingKeyword('-- CASE is not real code\nSELECT 1', ['CASE']), 'CASE');
+  assert.strictEqual(missingKeyword('/* OVER */ SELECT 1', ['OVER']), 'OVER');
+
+  const ranked = query(LESSONS.find(lesson => lesson.title === 'Ranking every row').solution);
+  const rankedWithRank = query('SELECT first_name, salary, RANK() OVER (ORDER BY salary DESC) AS pay_rank FROM employees');
+  assert.strictEqual(analyzeResult(rankedWithRank, ranked, { names: true }).ok, true);
+  const rankedWithoutWindow = query('SELECT first_name, salary, 1 AS pay_rank FROM employees');
+  assert.strictEqual(analyzeResult(rankedWithoutWindow, ranked, { names: true }).ok, false);
 
   console.log('Verified ' + LESSONS.length + ' lessons, schema, grading, and error hints.');
 })().catch(err => {

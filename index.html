@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Querylab is a friendly SQL tutorial. Write real queries in the browser, get hints, and learn SELECT, WHERE, JOIN and more.">
+<meta name="description" content="Querylab is a friendly SQL tutorial. Write real queries in the browser and learn SELECT, WHERE, JOIN, CASE, window functions, and CTEs.">
 <meta name="theme-color" content="#fbf7f0">
 <meta property="og:title" content="Querylab — Learn SQL, one friendly step at a time">
 <meta property="og:description" content="A friendly SQL tutorial that runs in the browser. Nothing to install, and your queries stay on your device.">
@@ -34,10 +34,10 @@
       <div class="journey">
         <h2>Your SQL journey</h2>
         <p id="journeyText">8 bite-sized lessons · about 5 min each</p>
-        <div class="progress" id="progress" role="progressbar" aria-label="Lessons completed" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="progressBar"></i></div>
+        <div class="progress" id="progress" role="progressbar" aria-label="Lessons completed" aria-valuemin="0" aria-valuemax="13" aria-valuenow="0"><i id="progressBar"></i></div>
       </div>
       <div id="lessonList"></div>
-      <div class="side-foot">🌱 <b>Coming soon:</b> CASE expressions, window functions, CTEs &amp; real-world projects</div>
+      <div class="side-foot">🌱 The last two lessons are mini projects. For those, any query with the right rows counts.</div>
       <button type="button" class="reset-link" data-reset data-reset-label="Reset progress">Reset progress</button>
     </nav>
 
@@ -91,7 +91,8 @@
       <div class="pane" id="pane-cheat" role="tabpanel" aria-labelledby="tab-cheat">
         <p class="hint-line">Keep this handy. Nobody memorises it all on day one!</p>
         <div class="example"><div class="example-head">The order you write things in</div>
-<pre>SELECT   which columns
+<pre>WITH     name a query, then…
+SELECT   which columns
 FROM     which table
 JOIN     another table ON how they match
 WHERE    keep rows that…
@@ -106,6 +107,19 @@ MIN(x)    MAX(x)  ROUND(x, 2)</pre></div>
 <pre>=  !=  &lt;  &gt;  &lt;=  &gt;=
 AND  OR  NOT  IN (...)  BETWEEN a AND b
 LIKE 'A%'   IS NULL   IS NOT NULL</pre></div>
+        <div class="example"><div class="example-head">Labels, ranks, and named queries</div>
+<pre>CASE WHEN … THEN …
+     ELSE …
+END
+
+ROW_NUMBER() OVER (ORDER BY x DESC)
+ROW_NUMBER() OVER (
+  PARTITION BY group ORDER BY x)
+
+WITH name AS (
+  SELECT …
+)
+SELECT … FROM name;</pre></div>
       </div>
     </main>
 

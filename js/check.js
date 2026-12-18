@@ -136,7 +136,7 @@ function friendlyError(msg) {
 
   name = identFrom(text, /no such function:\s*["'`]?(\w+)/i);
   if (name) {
-    const suggestion = didYouMean(name, ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'UPPER', 'LOWER', 'LENGTH', 'COALESCE']);
+    const suggestion = didYouMean(name, ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'UPPER', 'LOWER', 'LENGTH', 'COALESCE', 'ROW_NUMBER', 'RANK', 'LAG', 'LEAD']);
     return {
       title: `SQL doesn't have a function called "${esc(name)}"`,
       tip: `${suggestion ? suggestion.trim() + ' ' : ''}The usual ones are <b>COUNT</b>, <b>SUM</b>, <b>AVG</b>, <b>MIN</b>, <b>MAX</b> and <b>ROUND</b>.`,
@@ -177,4 +177,17 @@ function friendlyError(msg) {
     tip: 'Take a look at your query line by line. You\'re close!',
     short: 'Something\'s off. Have another look, you\'re close!',
   };
+}
+
+/* Lessons about CASE, windows, and CTEs can require the keyword,
+   so a matching result that skipped the new tool doesn't pass. */
+function missingKeyword(sql, keywords) {
+  if (!keywords || !keywords.length) return null;
+  const body = String(sql).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+  for (let i = 0; i < keywords.length; i++) {
+    const word = String(keywords[i]);
+    const re = new RegExp('\\b' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    if (!re.test(body)) return word;
+  }
+  return null;
 }

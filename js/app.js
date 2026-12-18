@@ -94,8 +94,8 @@ function safeExec(sql) {
   }
 }
 
-const KW = 'SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|DISTINCT|ASC|DESC|BETWEEN|LIKE|CASE|WHEN|THEN|ELSE|END|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|WITH|EXISTS';
-const FN = 'COUNT|SUM|AVG|MIN|MAX|ROUND|UPPER|LOWER|LENGTH|COALESCE|SUBSTR|DATE|STRFTIME|CAST|IFNULL';
+const KW = 'SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|DISTINCT|ASC|DESC|BETWEEN|LIKE|CASE|WHEN|THEN|ELSE|END|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|WITH|EXISTS|OVER|PARTITION';
+const FN = 'COUNT|SUM|AVG|MIN|MAX|ROUND|UPPER|LOWER|LENGTH|COALESCE|SUBSTR|DATE|STRFTIME|CAST|IFNULL|ROW_NUMBER|RANK|DENSE_RANK|LAG|LEAD|NTILE';
 const TOKEN_RE = new RegExp(`(--[^\\n]*)|('(?:[^']|'')*'?)|\\b(\\d+(?:\\.\\d+)?)\\b|\\b(${FN})(?=\\s*\\()|\\b(${KW})\\b`, 'gi');
 
 function highlight(src) {
@@ -375,6 +375,13 @@ function check() {
   }
   state.attempts[state.idx] = (state.attempts[state.idx] || 0) + 1;
   const verdict = analyzeResult(result.result, lastExpected, { ordered: lesson.ordered, names: lesson.names });
+  const missing = verdict.ok ? missingKeyword(code.value, lesson.must) : null;
+  if (verdict.ok && missing) {
+    const extra = state.attempts[state.idx] >= 2 ? ' Stuck? Try 💡 <b>Give me a hint</b>.' : '';
+    say((lesson.mustHint || `The rows match. Now use <b>${esc(missing)}</b> in the query.`) + extra, 'hint');
+    saveState();
+    return;
+  }
   if (verdict.ok) {
     say('Yes! That\'s exactly right! 🥳', 'ok');
     if (!state.done.has(state.idx)) {

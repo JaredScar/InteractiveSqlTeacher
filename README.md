@@ -16,6 +16,11 @@ Progress, XP, and the current query for each lesson are saved in the browser.
 6. Matching tables with JOIN
 7. Finding gaps with LEFT JOIN
 8. Queries inside queries
+9. Labels with CASE
+10. Ranking every row (window functions)
+11. Naming a query (CTEs)
+12. Who's on several projects
+13. The active-project report
 
 The practice database has four tables: `employees`, `departments`, `projects`, and `assignments`.
 
